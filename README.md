@@ -47,13 +47,23 @@
 
 ## 快速开始
 
-### 环境要求
+### 方式一：绿色免安装完整版（推荐，无需安装 Python）
+
+1. 前往 [GitHub Releases](https://github.com/yuutoking11111/yijing-translator/releases) 下载 **`yijing-v0.2.0-windows-x64.zip`**（约 260 MB，内置官方嵌入式 Python 3.13 与 PySide6）。
+2. 解压到任意文件夹，直接双击目录中的 **`译境.exe`** 即可无黑窗启动（配置、缓存与运行库全部保存在同目录的 `data/` 下，方便随身携带）。
+3. 排查异常时可双击同目录的 `译境-调试启动.bat` 查看终端输出。
+
+---
+
+### 方式二：从源码运行（适合开发者）
+
+#### 环境要求
 
 - Windows 10 / 11（64 位）
 - Python **3.13+**（安装时请勾选 *Add python.exe to PATH*）
 - 任一本地模型服务（如 [Ollama](https://ollama.com) / LM Studio / llama.cpp）或 OpenAI 兼容 API Key
 
-### 1. 克隆项目并安装依赖
+#### 1. 克隆项目并安装依赖
 
 ```powershell
 git clone https://github.com/yuutoking11111/yijing-translator.git
@@ -64,17 +74,19 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[gui]"
 ```
 
-### 2. 编译（或下载）零黑窗启动器 `译境.exe`
+#### 2. 获取或编译零黑窗启动器 `译境.exe`
 
-可直接从 [GitHub Releases](https://github.com/yuutoking11111/yijing-translator/releases) 下载对应版本的 `译境.exe` 放到项目根目录，或使用 Windows 内置编译器一键本地编译：
+可直接从 [GitHub Releases](https://github.com/yuutoking11111/yijing-translator/releases) 单独下载约 120 KB 的 **`译境.exe`** 放到项目根目录，或使用 Windows 内置编译器一键本地编译：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File launcher/build.ps1 -SkipIcons
 ```
 
-之后直接双击项目根目录的 **`译境.exe`** 即可无黑窗启动桌面工作台（排查环境问题时可双击 `译境-调试启动.bat` 查看终端输出）。
+之后双击项目根目录的 **`译境.exe`** 即可启动桌面工作台（也可通过 `译境-调试启动.bat` 查看终端日志）。
 
-### 3. 三步汉化游戏
+---
+
+### 三步汉化游戏
 
 1. **连接模型**：点击顶栏右侧的模型状态胶囊，选择预设（如 Ollama / LM Studio / 云端 API），刷新选择模型并保存。
 2. **添加游戏**：将解压后的游戏文件夹或主 `.exe` 直接拖入窗口（或点击「添加游戏」卡片选择）。
@@ -131,6 +143,9 @@ $env:QTWEBENGINE_CHROMIUM_FLAGS = "--disable-gpu"
 # 自行重新构建启动器与图标资源
 powershell -NoProfile -ExecutionPolicy Bypass -File launcher/build.ps1
 
+# 自行构建绿色免安装完整整合包（输出至 dist/portable/）
+powershell -NoProfile -ExecutionPolicy Bypass -File launcher/build_portable.ps1 -Version v0.2.0 -SkipIcons
+
 # 自行重新构建并验证 Unity Naninovel 兼容伴生插件 (LLGT.UnityCompat.dll)
 powershell -NoProfile -ExecutionPolicy Bypass -File unity_compat/build.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File unity_compat/verify.ps1
@@ -138,7 +153,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File unity_compat/verify.ps1
 
 ### 自动发布 GitHub Release
 
-项目已内置 [.github/workflows/release.yml](.github/workflows/release.yml)。推送版本标签（例如 `v0.2.0`）后，GitHub Actions 将自动在 Windows 环境编译 `译境.exe`、生成 `SHA256SUMS.txt` 并发布到 Releases：
+项目已内置 [.github/workflows/release.yml](.github/workflows/release.yml)。推送版本标签（例如 `v0.2.0`）后，GitHub Actions 将自动在 Windows 环境构建并发布 **绿色免安装完整版 `yijing-<tag>-windows-x64.zip`**、**轻量启动器 `译境.exe`** 与 **`SHA256SUMS.txt`**：
 
 ```powershell
 git tag v0.2.0

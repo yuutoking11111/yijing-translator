@@ -21,20 +21,40 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build Windows launcher
-        shell: powershell
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File launcher/build.ps1 -SkipIcons
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
 
-      - name: Prepare release artifacts
+      - name: Build portable Windows x64 bundle and launcher
         shell: pwsh
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          New-Item -ItemType Directory -Force -Path dist/release | Out-Null
+          $tag = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { $env:INPUT_TAG }
+          if (-not $tag) { throw "Release tag is required." }
+          powershell -NoProfile -ExecutionPolicy Bypass -File launcher/build_portable.ps1 `
+            -Version $tag -OutDir dist/release -SkipIcons
+
+      - name: Prepare release artifacts and checksums
+        shell: pwsh
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { $env:INPUT_TAG }
+          $normTag = if ($tag.StartsWith("v")) { $tag } else { "v$tag" }
           $exe = Get-ChildItem -LiteralPath . -Filter '*.exe' | Select-Object -First 1
           if (-not $exe) { throw "Launcher executable not found." }
-          Copy-Item -LiteralPath $exe.FullName -Destination "dist/release/$($exe.Name)"
-          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath "dist/release/$($exe.Name)").Hash.ToLowerInvariant()
-          "$hash  $($exe.Name)" | Set-Content -Encoding utf8NoBOM -Path dist/release/SHA256SUMS.txt
+          $zip = Join-Path dist/release "yijing-$normTag-windows-x64.zip"
+          if (!(Test-Path -LiteralPath $zip -PathType Leaf)) { throw "Portable zip not found: $zip" }
+
+          Copy-Item -LiteralPath $exe.FullName -Destination (Join-Path dist/release $exe.Name) -Force
+          $artifacts = @((Get-Item -LiteralPath $zip), (Get-Item -LiteralPath (Join-Path dist/release $exe.Name)))
+          $lines = foreach ($file in $artifacts) {
+            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file.FullName).Hash.ToLowerInvariant()
+            "$hash  $($file.Name)"
+          }
+          $lines | Set-Content -Encoding utf8NoBOM -Path dist/release/SHA256SUMS.txt
           Get-Content dist/release/SHA256SUMS.txt
 
       - name: Publish GitHub Release
@@ -44,11 +64,23 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           $tag = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { $env:INPUT_TAG }
-          $exe = Get-ChildItem -LiteralPath dist/release -Filter '*.exe' | Select-Object -First 1
-          $files = @($exe.FullName, (Resolve-Path dist/release/SHA256SUMS.txt).Path)
+          $normTag = if ($tag.StartsWith("v")) { $tag } else { "v$tag" }
+          $zip = (Resolve-Path (Join-Path dist/release "yijing-$normTag-windows-x64.zip")).Path
+          $exe = (Get-ChildItem -LiteralPath dist/release -Filter '*.exe' | Select-Object -First 1).FullName
+          $sums = (Resolve-Path dist/release/SHA256SUMS.txt).Path
+          $notes = @(
+            "### 下载说明",
+            "",
+            "- **普通用户（推荐）**：下载 ``yijing-$normTag-windows-x64.zip``（绿色免安装完整版，内置嵌入式 Python 3.13 与 PySide6，解压后直接双击 ``译境.exe`` 即可使用，无需安装 Python）。",
+            "- **源码用户**：克隆仓库并配好 ``.venv`` 后，可单独下载 ``译境.exe`` 放到项目根目录无黑窗启动。",
+            "- **完整性校验**：``SHA256SUMS.txt`` 包含上述文件的 SHA-256 校验值。"
+          ) -join "`n"
+          $notesFile = Join-Path dist/release "RELEASE_NOTES.md"
+          Set-Content -Encoding utf8NoBOM -Path $notesFile -Value $notes
+
           gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag @files --clobber
+            gh release upload $tag $zip $exe $sums --clobber
           } else {
-            gh release create $tag @files --title "译境 $tag" --generate-notes
+            gh release create $tag $zip $exe $sums --title "译境 $tag" --notes-file $notesFile
           }

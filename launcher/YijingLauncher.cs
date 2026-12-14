@@ -18,16 +18,31 @@ internal static class YijingLauncher
     private static int Main(string[] args)
     {
         string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-        string scripts = Path.Combine(baseDir, ".venv", "Scripts");
-        string python = Path.Combine(scripts, "pythonw.exe");
-        if (!File.Exists(python))
+        string runtimeDir = Path.Combine(baseDir, "runtime");
+        string venvScripts = Path.Combine(baseDir, ".venv", "Scripts");
+        string[] candidates = new[]
         {
-            python = Path.Combine(scripts, "python.exe");
-            if (!File.Exists(python))
-                return ShowError("找不到 .venv\\Scripts\\pythonw.exe 或 python.exe。\n请先在译境目录中准备好 .venv 环境，再重新启动。");
-        }
+            Path.Combine(runtimeDir, "pythonw.exe"),
+            Path.Combine(runtimeDir, "python.exe"),
+            Path.Combine(venvScripts, "pythonw.exe"),
+            Path.Combine(venvScripts, "python.exe")
+        };
 
-        var arguments = new StringBuilder("-m local_llm_translator gui");
+        string python = null;
+        bool isPortableRuntime = false;
+        for (int i = 0; i < candidates.Length; i++)
+        {
+            if (File.Exists(candidates[i]))
+            {
+                python = candidates[i];
+                isPortableRuntime = i < 2;
+                break;
+            }
+        }
+        if (python == null)
+            return ShowError("找不到内置运行环境 (runtime) 或开发环境 (.venv)。\n请完整解压绿色整合包，或在源码目录准备好 .venv 后重新启动。");
+
+        var arguments = new StringBuilder(isPortableRuntime ? "-s -m local_llm_translator gui" : "-m local_llm_translator gui");
         foreach (string arg in args)
             arguments.Append(' ').Append(QuoteArgument(arg));
 
@@ -40,19 +55,28 @@ internal static class YijingLauncher
                 CreateNoWindow = true,
                 WindowStyle = ProcessWindowStyle.Hidden
             };
-            string previous = start.EnvironmentVariables["PYTHONPATH"];
-            start.EnvironmentVariables["PYTHONPATH"] = Path.Combine(baseDir, "src")
-                + (String.IsNullOrEmpty(previous) ? "" : Path.PathSeparator + previous);
+            start.EnvironmentVariables.Remove("PYTHONHOME");
+            if (isPortableRuntime)
+            {
+                start.EnvironmentVariables.Remove("PYTHONPATH");
+                start.EnvironmentVariables["PYTHONNOUSERSITE"] = "1";
+            }
+            else
+            {
+                string previous = start.EnvironmentVariables["PYTHONPATH"];
+                start.EnvironmentVariables["PYTHONPATH"] = Path.Combine(baseDir, "src")
+                    + (String.IsNullOrEmpty(previous) ? "" : Path.PathSeparator + previous);
+            }
 
             using (Process child = Process.Start(start))
             {
                 if (child == null)
-                    return ShowError("无法启动译境。请检查 .venv 环境，或使用目录中的启动脚本查看错误。");
+                    return ShowError("无法启动译境。请检查运行环境，或双击「译境-调试启动.bat」查看错误信息。");
             }
         }
         catch (Win32Exception error)
         {
-            return ShowError("无法启动译境。请检查 .venv 环境，或使用目录中的启动脚本查看错误。\n\n" + error.Message);
+            return ShowError("无法启动译境。请检查运行环境，或双击「译境-调试启动.bat」查看错误信息。\n\n" + error.Message);
         }
         return 0;
     }
