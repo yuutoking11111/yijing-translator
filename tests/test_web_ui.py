@@ -480,9 +480,16 @@ def test_web_window_loads_and_handles_os_drop(qt_app, data_dir: Path, renpy_game
         assert run_js(window, "document.activeElement.classList.contains('card-settings')")
 
         wait_for(lambda: run_js(window, "document.querySelector('.game-primary').getAttribute('aria-disabled') === 'false'"))
-        assert run_js(window, "document.querySelector('.game-primary').click(); document.querySelector('.game-primary').dataset.ring") == "running"
-        wait_for(lambda: run_js(window, "document.querySelector('.game-primary').dataset.ring === 'done'"))
+        assert run_js(window, """(() => {
+            const btn = document.querySelector('.game-primary');
+            window.__ringStates = [];
+            window.__ringObserver = new MutationObserver(() => window.__ringStates.push(btn.dataset.ring || ''));
+            window.__ringObserver.observe(btn, {attributes: true, attributeFilter: ['data-ring']});
+            btn.click();
+            return btn.dataset.ring;
+        })()""") == "running"
         wait_for(lambda: len(launches) == 1)
+        assert "done" in json.loads(run_js(window, "(() => { window.__ringObserver.disconnect(); return JSON.stringify(window.__ringStates); })()"))
         assert launches[0] == ([str(renpy_game / "Story.exe")], str(renpy_game))
         wait_for(lambda: run_js(window, "document.querySelector('.game-primary').textContent.includes('启动游戏')"))
         script = renpy_game / "game/zzz_llgt_local_translator.rpy"

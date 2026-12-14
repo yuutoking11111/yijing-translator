@@ -76,7 +76,7 @@ python -m venv .venv
 
 #### 2. 获取或编译零黑窗启动器 `译境.exe`
 
-可直接从 [GitHub Releases](https://github.com/yuutoking11111/yijing-translator/releases) 单独下载约 120 KB 的 **`译境.exe`** 放到项目根目录，或使用 Windows 内置编译器一键本地编译：
+可直接从 [GitHub Releases](https://github.com/yuutoking11111/yijing-translator/releases) 单独下载约 120 KB 的 **`yijing-v0.2.0-launcher.exe`**（放到项目根目录即可双击，也可重命名为 `译境.exe`），或使用 Windows 内置编译器一键本地编译：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File launcher/build.ps1 -SkipIcons

@@ -19,10 +19,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.13
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
 
@@ -48,8 +48,11 @@ jobs:
           $zip = Join-Path dist/release "yijing-$normTag-windows-x64.zip"
           if (!(Test-Path -LiteralPath $zip -PathType Leaf)) { throw "Portable zip not found: $zip" }
 
-          Copy-Item -LiteralPath $exe.FullName -Destination (Join-Path dist/release $exe.Name) -Force
-          $artifacts = @((Get-Item -LiteralPath $zip), (Get-Item -LiteralPath (Join-Path dist/release $exe.Name)))
+          # GitHub Releases strips non-ASCII characters from asset filenames, so publish the
+          # standalone launcher with a clean ASCII name while keeping 译境.exe inside the zip.
+          $launcherAsset = Join-Path dist/release "yijing-$normTag-launcher.exe"
+          Copy-Item -LiteralPath $exe.FullName -Destination $launcherAsset -Force
+          $artifacts = @((Get-Item -LiteralPath $zip), (Get-Item -LiteralPath $launcherAsset))
           $lines = foreach ($file in $artifacts) {
             $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file.FullName).Hash.ToLowerInvariant()
             "$hash  $($file.Name)"
@@ -66,13 +69,13 @@ jobs:
           $tag = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { $env:INPUT_TAG }
           $normTag = if ($tag.StartsWith("v")) { $tag } else { "v$tag" }
           $zip = (Resolve-Path (Join-Path dist/release "yijing-$normTag-windows-x64.zip")).Path
-          $exe = (Get-ChildItem -LiteralPath dist/release -Filter '*.exe' | Select-Object -First 1).FullName
+          $launcher = (Resolve-Path (Join-Path dist/release "yijing-$normTag-launcher.exe")).Path
           $sums = (Resolve-Path dist/release/SHA256SUMS.txt).Path
           $notes = @(
             "### 下载说明",
             "",
             "- **普通用户（推荐）**：下载 ``yijing-$normTag-windows-x64.zip``（绿色免安装完整版，内置嵌入式 Python 3.13 与 PySide6，解压后直接双击 ``译境.exe`` 即可使用，无需安装 Python）。",
-            "- **源码用户**：克隆仓库并配好 ``.venv`` 后，可单独下载 ``译境.exe`` 放到项目根目录无黑窗启动。",
+            "- **源码用户**：克隆仓库并配好 ``.venv`` 后，可单独下载 ``yijing-$normTag-launcher.exe``（可重命名为 ``译境.exe``）放到项目根目录无黑窗启动。",
             "- **完整性校验**：``SHA256SUMS.txt`` 包含上述文件的 SHA-256 校验值。"
           ) -join "`n"
           $notesFile = Join-Path dist/release "RELEASE_NOTES.md"
@@ -80,7 +83,9 @@ jobs:
 
           gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $zip $exe $sums --clobber
+            gh release delete-asset $tag default.exe --yes 2>$null
+            gh release upload $tag $zip $launcher $sums --clobber
+            gh release edit $tag --notes-file $notesFile
           } else {
-            gh release create $tag $zip $exe $sums --title "译境 $tag" --notes-file $notesFile
+            gh release create $tag $zip $launcher $sums --title "译境 $tag" --notes-file $notesFile
           }
