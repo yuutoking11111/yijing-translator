@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "local-llm-translator"
+version = "0.2.0"
+description = "Yijing (译境) — Local LLM in-game translation studio for Unity and Ren'Py games"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "unity_compat/LICENSE"]
+requires-python = ">=3.13"
+authors = [{ name = "yuutoking11111" }]
+keywords = ["game-translation", "llm", "ollama", "unity", "renpy", "localization", "pyside6"]
+dependencies = ["fastapi", "uvicorn[standard]", "httpx", "pydantic>=2.11"]
+
+[project.optional-dependencies]
+gui = ["PySide6>=6.8"]
+dev = ["PySide6>=6.8", "pytest>=8.0", "pytest-asyncio>=0.24"]
+
+[project.urls]
+Homepage = "https://github.com/yuutoking11111/yijing-translator"
+Repository = "https://github.com/yuutoking11111/yijing-translator"
+Issues = "https://github.com/yuutoking11111/yijing-translator/issues"
+
+[project.scripts]
+local-llm-translator = "local_llm_translator.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"local_llm_translator.adapters" = ["*.rpy", "unity_compat/*.dll"]
+"local_llm_translator.desktop" = ["*.ico"]
+"local_llm_translator.web" = ["*.html", "*.css", "*.js", "*.svg", "*.png", "views/*.js", "components/*.js"]
+
+[tool.pytest.ini_options]
+addopts = "-p no:cacheprovider"
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["error"]

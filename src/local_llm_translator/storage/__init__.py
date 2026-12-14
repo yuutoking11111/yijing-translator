@@ -1,0 +1,1 @@
+"""Persistent translation storage."""

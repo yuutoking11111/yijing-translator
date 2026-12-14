@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>译境</title>
+  <link rel="icon" type="image/png" href="/ui/logo.png">
+  <script src="/ui/theme.js"></script>
+  <link rel="stylesheet" href="/ui/styles.css">
+  <script type="module" src="/ui/app.js"></script>
+</head>
+<body>
+  <div id="workbench">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" id="brand" href="#games" aria-label="译境 · 游戏">
+          <img class="brand-logo" src="/ui/logo.png" width="26" height="26" alt="">
+          <span>译境</span>
+        </a>
+        <nav id="navigation" aria-label="主导航"></nav>
+        <div class="topbar-actions">
+          <button id="gateway" class="model-pill" type="button" aria-haspopup="dialog">
+            <span class="status-dot living-dot" data-tone="warn" aria-hidden="true"></span>
+            <span id="gateway-model" class="ellipsis">连接中</span>
+          </button>
+          <button id="settings" class="icon-button chrome-button" type="button" aria-label="设置与运行库" title="设置与运行库" aria-haspopup="dialog"></button>
+          <button id="theme-toggle" class="icon-button chrome-button" type="button" aria-label="切换到暗色主题"></button>
+        </div>
+      </div>
+    </header>
+    <main id="workspace" class="workspace">
+      <div id="view"><h1>游戏</h1><p class="muted" role="status">正在连接翻译服务…</p></div>
+    </main>
+  </div>
+  <div class="drop-overlay" id="drop-overlay" aria-hidden="true" popover="manual" hidden>
+    <div class="drop-ring" id="drop-symbol"></div>
+    <strong>松开以加入游戏库</strong>
+  </div>
+</body>
+</html>

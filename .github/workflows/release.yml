@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.2.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Windows launcher
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File launcher/build.ps1 -SkipIcons
+
+      - name: Prepare release artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/release | Out-Null
+          $exe = Get-ChildItem -LiteralPath . -Filter '*.exe' | Select-Object -First 1
+          if (-not $exe) { throw "Launcher executable not found." }
+          Copy-Item -LiteralPath $exe.FullName -Destination "dist/release/$($exe.Name)"
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath "dist/release/$($exe.Name)").Hash.ToLowerInvariant()
+          "$hash  $($exe.Name)" | Set-Content -Encoding utf8NoBOM -Path dist/release/SHA256SUMS.txt
+          Get-Content dist/release/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { $env:INPUT_TAG }
+          $exe = Get-ChildItem -LiteralPath dist/release -Filter '*.exe' | Select-Object -First 1
+          $files = @($exe.FullName, (Resolve-Path dist/release/SHA256SUMS.txt).Path)
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @files --clobber
+          } else {
+            gh release create $tag @files --title "译境 $tag" --generate-notes
+          }
